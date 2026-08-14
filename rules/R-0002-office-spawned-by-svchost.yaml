@@ -1,0 +1,27 @@
+# Two-event sequence. An Office application whose parent is svchost.exe was launched
+# through DCOM/COM activation rather than by a user double-clicking a document — the
+# signature of a remote or scripted invocation.
+rule_id: R-0002
+version: 1
+dsl_version: 1
+name: office-spawned-by-svchost
+title: Suspicious New Instance Of An Office COM Object
+severity: high
+status: live
+scope: sensor
+references:
+  - "https://github.com/SigmaHQ/sigma/blob/master/rules/windows/process_creation/proc_creation_win_office_com_object.yml"
+steps:
+  - id: e1
+    event: ProcessStart
+    where: executable_file_name == "svchost.exe"
+  - id: e2
+    event: ProcessStart
+    where: executable_file_name in ["eqnedt32.exe", "excel.exe", "msaccess.exe", "mspub.exe", "onenote.exe", "outlook.exe", "powerpnt.exe", "winword.exe"]
+           and parent_process_id == e1.process_id
+    within: 24h of e1
+emit:
+  summary: "Office app {e2.executable_file_name} spawned by svchost.exe (pid {e1.process_id})"
+  fields: [e1.process_id, e2.process_id, e2.executable_file_name, e2.command_line]
+deduplication:
+  anchor: e1

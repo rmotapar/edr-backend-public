@@ -1,0 +1,27 @@
+# Three-event sequence, verbatim from the architecture document §5.1. Excel spawning
+# PowerShell that then reaches a non-RFC1918 address is the classic macro-dropper chain.
+rule_id: R-0003
+version: 1
+dsl_version: 1
+name: excel-macro-external-connect
+title: Suspicious Microsoft Excel Macro
+severity: critical
+status: live
+scope: sensor
+steps:
+  - id: e1
+    event: ProcessStart
+    where: executable_file_name == "excel.exe"
+  - id: e2
+    event: ProcessStart
+    where: executable_file_name == "powershell.exe" and parent_process_id == e1.process_id
+    within: 24h of e1
+  - id: e3
+    event: NetworkConnectOut
+    where: not (destination_ip_v4 startswith "10.")
+    within: 24h of e2
+emit:
+  summary: "excel->powershell->external connect to {e3.destination_ip_v4}:{e3.destination_port}"
+  fields: [e1.process_id, e2.process_id, e2.command_line, e3.destination_ip_v4, e3.destination_port]
+deduplication:
+  anchor: e1

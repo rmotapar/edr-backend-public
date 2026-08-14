@@ -1,0 +1,67 @@
+# Single auditable place for every pin. All verified against Maven Central 2026-08-06.
+# The runtime versions (flink, spark, iceberg, kafka) MUST match the deployed images in
+# ~/code/infra-setup — they are provided at runtime, not bundled.
+[versions]
+flink = "2.1.3"          # image flink:2.1.3-java21
+flinkKafka = "5.0.0-2.1" # connector releases carry a -<flinkVersion> suffix
+spark = "4.1.3"          # image apache/spark:4.1.3-scala2.13-java21
+iceberg = "1.11.0"       # newest Spark/Flink targets: -4.1_2.13 and -flink-2.1
+kafka = "4.2.1"          # Strimzi 1.1.0 ships Kafka 4.2.1
+jackson = "2.22.1"
+snakeyaml = "2.6"
+re2j = "1.8" # the DSL promises RE2 semantics; this delivers them
+postgres = "42.7.13"
+# Also the version of hadoop-aws and of the modular AWS SDK jars that replace its
+# `bundle` dependency — see the `s3aRuntime` configuration in the root build.
+awssdk = "2.51.1"
+hadoop = "3.4.3"
+# The LOWER of what the two images ship (flink 1.7.36, spark 2.0.17). detect-core compiles
+# against the older API on purpose, for the same reason we compile Java against 21 and not
+# 25: code that lands on both classpaths must not name something one of them lacks.
+slf4j = "1.7.36"
+junit = "5.14.0"
+mockito = "5.20.0"
+jib = "3.5.4"
+shadow = "9.6.1"
+
+[libraries]
+flink-streaming = { module = "org.apache.flink:flink-streaming-java", version.ref = "flink" }
+flink-clients = { module = "org.apache.flink:flink-clients", version.ref = "flink" }
+flink-table-runtime = { module = "org.apache.flink:flink-table-runtime", version.ref = "flink" }
+flink-connector-kafka = { module = "org.apache.flink:flink-connector-kafka", version.ref = "flinkKafka" }
+# MiniCluster: a real JobManager + TaskManager inside the JUnit JVM, so detect-flink's
+# topology is genuinely scheduled and shuffled rather than asserted about
+flink-test-utils = { module = "org.apache.flink:flink-test-utils", version.ref = "flink" }
+iceberg-flink = { module = "org.apache.iceberg:iceberg-flink-runtime-2.1", version.ref = "iceberg" }
+# S3FileIO ships inside iceberg-flink-runtime but the AWS SDK it calls does NOT — without
+# this the TaskManagers die with NoClassDefFoundError on the first checkpoint commit
+iceberg-aws-bundle = { module = "org.apache.iceberg:iceberg-aws-bundle", version.ref = "iceberg" }
+# Iceberg's Parquet writer reaches for org.apache.hadoop.conf.Configuration on the
+# TaskManagers even though our catalog loader avoids Hadoop entirely. These two shaded
+# uber-jars are the artifacts Hadoop publishes for exactly this: they expose
+# org.apache.hadoop.* while relocating the transitive mess that would otherwise collide
+# with Flink's own guava/jackson/netty.
+hadoop-client-api = { module = "org.apache.hadoop:hadoop-client-api", version.ref = "hadoop" }
+hadoop-client-runtime = { module = "org.apache.hadoop:hadoop-client-runtime", version.ref = "hadoop" }
+iceberg-spark = { module = "org.apache.iceberg:iceberg-spark-runtime-4.1_2.13", version.ref = "iceberg" }
+spark-sql = { module = "org.apache.spark:spark-sql_2.13", version.ref = "spark" }
+kafka-clients = { module = "org.apache.kafka:kafka-clients", version.ref = "kafka" }
+jackson-databind = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "jackson" }
+snakeyaml = { module = "org.yaml:snakeyaml", version.ref = "snakeyaml" }
+re2j = { module = "com.google.re2j:re2j", version.ref = "re2j" }
+postgres = { module = "org.postgresql:postgresql", version.ref = "postgres" }
+# reports are written with the AWS SDK, not s3a:// — the Spark image carries no hadoop-aws
+awssdk-s3 = { module = "software.amazon.awssdk:s3", version.ref = "awssdk" }
+# compileOnly in spark-runtime: EventLogCredentialsProvider implements an SDK interface,
+# and the jar itself arrives at runtime with the rest of the s3aRuntime set
+awssdk-auth = { module = "software.amazon.awssdk:auth", version.ref = "awssdk" }
+slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+# Spark's listener events are final Scala classes with no public constructors;
+# mocking them is cheaper than starting a SparkContext to test arithmetic.
+mockito = { module = "org.mockito:mockito-core", version.ref = "mockito" }
+
+[plugins]
+jib = { id = "com.google.cloud.tools.jib", version.ref = "jib" }
+shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }

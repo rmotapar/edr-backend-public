@@ -1,0 +1,21 @@
+# Single-event rule. Deleting the Zone.Identifier alternate data stream strips the
+# Mark-of-the-Web, which is how a downloaded file stops being treated as downloaded.
+rule_id: R-0001
+version: 1
+dsl_version: 1
+name: ads-zone-identifier-deleted
+title: ADS Zone.Identifier Deleted
+severity: medium
+status: live
+scope: sensor
+references:
+  - "https://github.com/SigmaHQ/sigma/blob/master/rules/windows/file/file_delete/file_delete_win_zone_identifier_ads.yml"
+steps:
+  - id: e1
+    event: FileDelete
+    where: target_file endswith ":Zone.Identifier"
+emit:
+  summary: "Zone.Identifier ADS deleted: {e1.target_file}"
+  fields: [e1.target_file]
+deduplication:
+  anchor: e1

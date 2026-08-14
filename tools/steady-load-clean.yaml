@@ -1,0 +1,69 @@
+# Steady background load, CLEAN — the demo-day cutover. Apply 2026-08-13 afternoon,
+# replacing `steady-load-planting.yaml`, so the corpus the live demo opens on carries
+# background traffic and no planted ground truth but its own.
+#
+# This is the state `components/loadgen/deployment.yaml` describes as normal; the planting
+# run it replaces was the bounded exception. Explicit zeros, not omitted flags: the
+# generator defaults to 20/8/3/5, so "plant nothing" has to be something the manifest SAYS.
+#
+# Duration PT26H from ~20:00 UTC 2026-08-13 ends ~2026-08-14 22:00 UTC, an hour and a half
+# past the 19:00–20:30 UTC slot. Margin is deliberate — a load that dies mid-demo is worse
+# than one that runs long, and `ttlSecondsAfterFinished` cleans up either way.
+#
+# Seed 20260814 is fresh; see steady-load-planting.yaml for why that is not optional.
+#
+# What the cutover does and does not clear: the 2 h window `edr_detection_window` scans is
+# clean from the moment this starts, which is what the live injection demo rests on. The 72 h
+# window `edr_detection_daily` uses still reaches back into planted traffic until 3 days
+# after cutover — by design, so the nightly run still has something to report on demo day.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: edr-steady-clean-20260814
+  namespace: primary
+  labels:
+    app: edr-steady
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app: edr-steady
+    spec:
+      restartPolicy: Never
+      imagePullSecrets:
+        - name: gitea-registry
+      # namespace `primary` enforces PodSecurity restricted
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gen
+          image: registry.example.com/edr/edr-generator:latest
+          imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          args:
+            - --mode=steady
+            - --seed=20260814
+            - --rate=5787
+            - --customers=5
+            - --sensors=250000
+            - --duration=PT26H
+            - --planted-r0001=0
+            - --planted-r0002=0
+            - --planted-r0003=0
+            - --near-misses=0
+            - --topic=edr-events
+            - --bootstrap-servers=talos-demos-kafka-bootstrap.primary.svc.cluster.local:9092
+          resources:
+            requests:
+              cpu: 500m
+              memory: 512Mi
+            limits:
+              memory: 1Gi

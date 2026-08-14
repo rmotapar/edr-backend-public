@@ -1,0 +1,78 @@
+# Steady background load, PLANTING — 2026-08-11 → 2026-08-13, a bounded ground-truth window.
+#
+# This deliberately re-enables what `components/loadgen/deployment.yaml` turns off, for a
+# bounded window and one reason: `edr_detection_daily` had nothing to find. Since the
+# 2026-08-10 split of background load from ground truth, the nightly run's honest answer on
+# a clean corpus is "0 written", and a scheduled job that reports zero every night proves
+# only that it ran. For this bounded window the nightly reports real
+# detections against real planted ground truth; `steady-load-clean.yaml` takes over for the
+# demo itself.
+#
+# Why this does not weaken the live injection demo: customer ids derive from the seed
+# (Fleet.java — `Uuids.derive(seed, ROLE_CUSTOMER, i)`), so the fresh-seeded burst from
+# `edr_ingest_ondemand` owns 5 customer ids that no steady cohort shares. The scoped
+# ground-truth check is still "we found exactly the N we planted", not a subtraction. What
+# the cutover buys on top of that is an unscoped 2 h window that is clean by construction,
+# so the demo does not have to explain itself.
+#
+# Seed 20260811 is fresh, and that is mandatory rather than tidy: planted event ids derive
+# from (seed, sequence index) alone, so a same-seed rerun shares detection identity with the
+# earlier run and is suppressed as a duplicate — contributing zero new detections. Existing
+# cohorts: 1, 20260808, 20260810.
+#
+# Duration PT67H from ~00:50 UTC ends ~2026-08-13 19:50 UTC = 2:50 pm CDT Thursday, one day
+# to the hour before the 2026-08-14 2:00 pm CDT slot.
+#
+# 175 planted + 175 near-misses over 67 h is ~62 detections/day. The counts are the 83 h
+# run's proven shape rather than a fresh guess.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: edr-steady-plant-20260811
+  namespace: primary
+  labels:
+    app: edr-steady
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app: edr-steady
+    spec:
+      restartPolicy: Never
+      imagePullSecrets:
+        - name: gitea-registry
+      # namespace `primary` enforces PodSecurity restricted
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gen
+          image: registry.example.com/edr/edr-generator:latest
+          imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          args:
+            - --mode=steady
+            - --seed=20260811
+            - --rate=5787
+            - --customers=5
+            - --sensors=250000
+            - --duration=PT67H
+            - --planted-r0001=100
+            - --planted-r0002=50
+            - --planted-r0003=25
+            - --near-misses=25 # per family, 7 families = 175
+            - --topic=edr-events
+            - --bootstrap-servers=talos-demos-kafka-bootstrap.primary.svc.cluster.local:9092
+          resources:
+            requests:
+              cpu: 500m
+              memory: 512Mi
+            limits:
+              memory: 1Gi
