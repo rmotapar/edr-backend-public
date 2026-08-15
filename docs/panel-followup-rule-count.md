@@ -26,7 +26,7 @@ event_type → the rules that can start or advance on this event_type
 An incoming `ProcessCreate` event only touches the rules that mention `ProcessCreate`.
 Cost per event becomes "rules that care about this event," not "all rules."
 
-## 3. The correlation-key map (what you were hinting at)
+## 3. The correlation-key map (what I missed)
 
 The above map narrows the rules, but a scan remains: for each candidate rule, the
 engine still walks the open partial matches one by one.
@@ -47,4 +47,4 @@ The per-event-type list of "which fields to extract as keys" is compiled
 from the ruleset at startup, alongside the event-type map.
 
 
-Thanks again for the pointer.
+Thanks again!
